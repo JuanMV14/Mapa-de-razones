@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#050214">
+<title>Un mapa · Para María del Pilar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300;1,9..144,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void:      #050214;
+    --nebula:    #3d1e6d;
+    --pink:      #c871a8;
+    --coral:     #e8846b;
+    --gold:      #f4c77b;
+    --star:      #fdf6e3;
+    --dim:       rgba(253, 246, 227, 0.55);
+    --faint:     rgba(253, 246, 227, 0.28);
+    --serif:     'Fraunces', 'Cormorant Garamond', 'Times New Roman', serif;
+    --mono:      'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--void);
+    color: var(--star);
+    font-family: var(--serif);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 50%, rgba(107, 47, 143, 0.20), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 20% 80%, rgba(200, 113, 168, 0.10), transparent 70%),
+      radial-gradient(ellipse 50% 50% at 80% 20%, rgba(232, 132, 107, 0.08), transparent 70%),
+      var(--void);
+  }
+
+  /* ---------- Starfield canvas ---------- */
+  #starfield {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ---------- Intro overlay ---------- */
+  #intro {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse at center, rgba(5, 2, 20, 0.88), rgba(5, 2, 20, 0.98)),
+      var(--void);
+    padding: 32px;
+    transition: opacity 1.4s ease, visibility 1.4s;
+  }
+  #intro.hidden {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .intro-inner {
+    max-width: 560px;
+    text-align: center;
+    animation: fadeUp 1.6s cubic-bezier(0.19, 1, 0.22, 1) 0.3s both;
+  }
+  .intro-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--coral);
+    margin-bottom: 32px;
+  }
+  .intro-title {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(28px, 6vw, 46px);
+    line-height: 1.2;
+    color: var(--star);
+    margin-bottom: 28px;
+    letter-spacing: -0.01em;
+  }
+  .intro-title em {
+    font-style: normal;
+    color: var(--gold);
+  }
+  .intro-body {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--dim);
+    margin: 0 auto 44px;
+    max-width: 440px;
+  }
+  .enter-btn {
+    background: none;
+    border: 1px solid rgba(244, 199, 123, 0.4);
+    color: var(--gold);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    padding: 16px 34px;
+    cursor: pointer;
+    border-radius: 999px;
+    transition: all 0.4s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .enter-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(244, 199, 123, 0.15), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .enter-btn:hover {
+    border-color: var(--gold);
+    color: var(--star);
+    letter-spacing: 0.42em;
+  }
+  .enter-btn:hover::before { opacity: 1; }
+  .enter-btn span { position: relative; z-index: 1; }
+
+  /* ---------- Cosmos ---------- */
+  #cosmos {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 2s ease;
+  }
+  #cosmos.visible { opacity: 1; }
+
+  #parallax {
+    position: relative;
+    width: min(88vmin, 720px);
+    height: min(88vmin, 720px);
+    transition: transform 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+    will-change: transform;
+  }
+
+  #galaxy {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Orbit rings (subtle) */
+  .orbit-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 50%;
+    border: 1px solid rgba(244, 199, 123, 0.06);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* Central designation / name */
+  #center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 20;
+    transition: opacity 0.9s ease;
+    pointer-events: none;
+    max-width: 80%;
+  }
+  #center.receded { opacity: 0; }
+
+  .designation {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.5em;
+    color: var(--coral);
+    margin-bottom: 18px;
+    text-transform: uppercase;
+  }
+  .name-first {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 300;
+    font-size: clamp(38px, 8vmin, 68px);
+    line-height: 1;
+    color: var(--star);
+    letter-spacing: -0.02em;
+    display: block;
+    margin-bottom: 4px;
+    text-shadow: 0 0 30px rgba(244, 199, 123, 0.15);
+  }
+  .name-surname {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(13px, 2.2vmin, 18px);
+    letter-spacing: 0.35em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-top: 10px;
+  }
+  .center-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--faint);
+    margin-top: 30px;
+    text-transform: uppercase;
+    animation: hintPulse 3.6s ease-in-out infinite;
+  }
+
+  /* Orbiting points (reasons) */
+  .point {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    margin-top: -7px;
+    cursor: pointer;
+    z-index: 15;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .point .dot {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--star);
+    box-shadow:
+      0 0 8px rgba(253, 246, 227, 0.8),
+      0 0 22px rgba(244, 199, 123, 0.5),
+      0 0 45px rgba(232, 132, 107, 0.22);
+    transition: background 0.4s ease, box-shadow 0.4s ease;
+    animation: twinkle var(--twinkle, 4s) ease-in-out infinite;
+  }
+  .point .halo {
+    position: absolute;
+    inset: -22px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 199, 123, 0.20), transparent 65%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+  .point:hover {
+    transform: scale(1.5);
+  }
+  .point:hover .dot {
+    background: var(--gold);
+    box-shadow:
+      0 0 14px rgba(244, 199, 123, 1),
+      0 0 34px rgba(244, 199, 123, 0.7),
+      0 0 60px rgba(232, 132, 107, 0.5);
+    animation-play-state: paused;
+  }
+  .point:hover .halo { opacity: 1; }
+  .point.active {
+    transform: scale(1.8);
+  }
+  .point.active .dot {
+    background: var(--coral);
+    box-shadow:
+      0 0 18px rgba(232, 132, 107, 1),
+      0 0 40px rgba(232, 132, 107, 0.8),
+      0 0 80px rgba(232, 132, 107, 0.4);
+    animation-play-state: paused;
+  }
+  .point.seen .dot {
+    background: var(--gold);
+    box-shadow:
+      0 0 10px rgba(244, 199, 123, 0.9),
+      0 0 26px rgba(244, 199, 123, 0.5),
+      0 0 50px rgba(232, 132, 107, 0.28);
+  }
+  .point.dimmed .dot {
+    opacity: 0.12;
+    box-shadow: 0 0 3px rgba(253, 246, 227, 0.2);
+  }
+
+  /* Reason display panel */
+  #reason {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 32px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.7s ease;
+    background:
+      radial-gradient(ellipse 75% 60% at 50% 50%, rgba(5, 2, 20, 0.92) 0%, rgba(5, 2, 20, 0.75) 45%, transparent 90%);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  #reason.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .reason-inner {
+    max-width: 640px;
+    text-align: center;
+    transform: translateY(20px);
+    transition: transform 0.9s cubic-bezier(0.19, 1, 0.22, 1);
+    position: relative;
+  }
+  .reason-inner::before {
+    content: '';
+    position: absolute;
+    inset: -80px -40px;
+    background: radial-gradient(ellipse at center, rgba(5, 2, 20, 0.72), transparent 75%);
+    z-index: -1;
+    pointer-events: none;
+  }
+  #reason.visible .reason-inner {
+    transform: translateY(0);
+  }
+  .reason-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.5em;
+    color: var(--coral);
+    text-transform: uppercase;
+    margin-bottom: 28px;
+  }
+  .reason-num .divider {
+    color: var(--faint);
+    margin: 0 6px;
+  }
+  .reason-text {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(22px, 5vw, 38px);
+    line-height: 1.3;
+    color: var(--star);
+    letter-spacing: -0.005em;
+  }
+  .reason-close {
+    display: inline-block;
+    margin-top: 40px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.35em;
+    color: var(--dim);
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 10px 18px;
+    border: 1px solid rgba(253, 246, 227, 0.15);
+    border-radius: 999px;
+    background: none;
+    transition: all 0.35s;
+  }
+  .reason-close:hover {
+    color: var(--star);
+    border-color: rgba(253, 246, 227, 0.4);
+  }
+
+  /* Signature */
+  #signature {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.4em;
+    color: var(--faint);
+    text-transform: uppercase;
+    z-index: 40;
+    text-align: center;
+    pointer-events: none;
+  }
+  #signature .sep {
+    color: var(--coral);
+    display: inline-block;
+    margin: 0 8px;
+  }
+
+  /* Progress */
+  #progress {
+    position: fixed;
+    top: 22px;
+    right: 26px;
+    z-index: 40;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--faint);
+    text-transform: uppercase;
+  }
+  #progress .seen { color: var(--gold); }
+
+  /* Final message (appears when all reasons seen) */
+  #final {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 32px;
+    background:
+      radial-gradient(ellipse at center, rgba(5, 2, 20, 0.75), rgba(5, 2, 20, 0.95)),
+      var(--void);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 1.4s ease, visibility 1.4s;
+  }
+  #final.visible {
+    opacity: 1;
+    visibility: visible;
+  }
+  .final-inner {
+    max-width: 580px;
+    text-align: center;
+  }
+  .final-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--coral);
+    margin-bottom: 32px;
+  }
+  .final-text {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 300;
+    font-size: clamp(24px, 5.5vw, 40px);
+    line-height: 1.28;
+    color: var(--star);
+    margin-bottom: 40px;
+    letter-spacing: -0.01em;
+  }
+  .final-text em {
+    font-style: normal;
+    color: var(--gold);
+  }
+  .final-sign {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 18px;
+    color: var(--dim);
+  }
+  .final-close {
+    display: block;
+    margin: 44px auto 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.35em;
+    color: var(--faint);
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 10px 18px;
+    border: 1px solid rgba(253, 246, 227, 0.12);
+    border-radius: 999px;
+    background: none;
+    transition: all 0.35s;
+  }
+  .final-close:hover {
+    color: var(--dim);
+    border-color: rgba(253, 246, 227, 0.3);
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.8; }
+    50%      { opacity: 1; }
+  }
+  @keyframes hintPulse {
+    0%, 100% { opacity: 0.32; }
+    50%      { opacity: 0.72; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #parallax { transition: none; }
+    .point .dot { animation: none !important; }
+    .center-hint { animation: none !important; }
+  }
+
+  @media (max-width: 640px) {
+    #signature { font-size: 8px; letter-spacing: 0.3em; bottom: 18px; }
+    #progress { font-size: 8px; letter-spacing: 0.25em; top: 16px; right: 16px; }
+    .designation { font-size: 9px; letter-spacing: 0.4em; }
+    .point { width: 16px; height: 16px; margin-left: -8px; margin-top: -8px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<!-- Intro overlay -->
+<div id="intro">
+  <div class="intro-inner">
+    <div class="intro-eyebrow">Para vos</div>
+    <h2 class="intro-title">
+      Esto no es un mapa <em>del cielo</em>.<br>
+      Es un mapa de las razones<br>por las que sigo aquí.
+    </h2>
+    <p class="intro-body">
+      Cada punto de luz es una razón. Ninguna dice lo obvio.<br>
+      Tocalos en el orden que quieras.
+    </p>
+    <button class="enter-btn" id="enterBtn"><span>Entrar al mapa</span></button>
+  </div>
+</div>
+
+<!-- Cosmos -->
+<div id="cosmos">
+  <div id="parallax">
+    <div id="galaxy">
+      <div class="orbit-ring" style="width:38%; height:38%;"></div>
+      <div class="orbit-ring" style="width:66%; height:66%;"></div>
+      <div class="orbit-ring" style="width:94%; height:94%;"></div>
+
+      <div id="center">
+        <div class="designation">Sistema · J&nbsp;·&nbsp;P</div>
+        <span class="name-first">María del Pilar</span>
+        <div class="name-surname">Quintero&nbsp;·&nbsp;Muñoz</div>
+        <div class="center-hint">Tocá un punto de luz</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reason display -->
+<div id="reason">
+  <div class="reason-inner">
+    <div class="reason-num">
+      <span>Razón</span>
+      <span class="n">01</span>
+      <span class="divider">/</span>
+      <span>15</span>
+    </div>
+    <p class="reason-text"></p>
+    <button class="reason-close" id="reasonClose">Volver al mapa</button>
+  </div>
+</div>
+
+<!-- Final message (unlocked after all 12) -->
+<div id="final">
+  <div class="final-inner">
+    <div class="final-eyebrow">Y todavía faltan</div>
+    <p class="final-text">
+      Ninguna cantidad de razones alcanza.<br>
+      Este mapa <em>se sigue expandiendo</em><br>
+      cada día que estás.
+    </p>
+    <div class="final-sign">— Juan</div>
+    <button class="final-close" id="finalClose">Volver al mapa</button>
+  </div>
+</div>
+
+<!-- Signature -->
+<div id="signature">
+  Un mapa incompleto <span class="sep">·</span> Juan
+</div>
+
+<!-- Progress counter -->
+<div id="progress">
+  <span class="seen">0</span>
+  <span> / 15 vistas</span>
+</div>
+
+<script>
+  // ==================== REASONS ====================
+  // 12 razones — sin "te amo" / sin "I love you" — específicas y cálidas.
+  const REASONS = [
+    "Porque contigo el silencio se siente como conversación.",
+    "Porque tu risa me arregla el día antes de que me dé cuenta que estaba roto.",
+    "Porque hasta lo aburrido se vuelve interesante teniéndote al lado.",
+    "Porque me haces querer ser mejor sin tener que pedírmelo.",
+    "Porque conmigo bajas la guardia, y eso lo cuido como un privilegio.",
+    "Porque me miras como si fuera el plan, y no el imprevisto.",
+    "Porque tu forma de cuidar a los que quieres me enseña algo cada día.",
+    "Porque contigo el afán se me pasa.",
+    "Porque en tus manías encontré cosas que ya no puedo dejar de admirar.",
+    "Porque juntos hacemos planes tan pequeños que ya se sienten enormes.",
+    "Porque hay una versión mía que sólo aparece cuando tú estás.",
+    "Porque contigo hasta el futuro se siente menos ancho.",
+    "Porque todavía quiero descubrir todas las versiones de ti.",
+    "Quédate, porque aún nos faltan muchos abrazos, muchas risas y muchos «te acuerdas».",
+    "Quédate, porque aún quiero seguir siendo la persona a la que le cuentes cómo estuvo tu día.",
+  ];
+
+  // ==================== POINT LAYOUT ====================
+  // Positions expressed as (radius% from center, angle degrees).
+  // Distributed across 3 orbits (inner 4, middle 4, outer 4)
+  // with irregular angular offsets so it doesn't read as symmetric rings.
+  const LAYOUT = [
+    // Inner orbit (4 puntos)
+    { r: 19, a:  25 },
+    { r: 19, a: 118 },
+    { r: 19, a: 205 },
+    { r: 19, a: 300 },
+    // Middle orbit (5 puntos)
+    { r: 33, a:  50 },
+    { r: 33, a: 130 },
+    { r: 33, a: 195 },
+    { r: 33, a: 265 },
+    { r: 33, a: 335 },
+    // Outer orbit (6 puntos)
+    { r: 47, a:  10 },
+    { r: 47, a:  70 },
+    { r: 47, a: 128 },
+    { r: 47, a: 190 },
+    { r: 47, a: 248 },
+    { r: 47, a: 308 },
+  ];
+
+  const galaxy = document.getElementById('galaxy');
+  const centerEl = document.getElementById('center');
+  const reasonPanel = document.getElementById('reason');
+  const reasonText = document.querySelector('.reason-text');
+  const reasonNum = document.querySelector('.reason-num .n');
+  const reasonClose = document.getElementById('reasonClose');
+  const progressSeen = document.querySelector('#progress .seen');
+  const finalPanel = document.getElementById('final');
+  const finalClose = document.getElementById('finalClose');
+  const seenSet = new Set();
+
+  const points = [];
+
+  LAYOUT.forEach((pos, idx) => {
+    const rad = pos.a * Math.PI / 180;
+    const x = Math.cos(rad) * pos.r;
+    const y = Math.sin(rad) * pos.r;
+
+    const point = document.createElement('div');
+    point.className = 'point';
+    point.style.left = `calc(50% + ${x}%)`;
+    point.style.top  = `calc(50% + ${y}%)`;
+    point.style.setProperty('--twinkle', (2.5 + Math.random() * 3).toFixed(1) + 's');
+    point.dataset.index = idx;
+
+    const halo = document.createElement('div');
+    halo.className = 'halo';
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+
+    point.appendChild(halo);
+    point.appendChild(dot);
+
+    point.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showReason(idx);
+    });
+
+    galaxy.appendChild(point);
+    points.push(point);
+  });
+
+  function showReason(idx) {
+    reasonText.textContent = REASONS[idx];
+    reasonNum.textContent = String(idx + 1).padStart(2, '0');
+    reasonPanel.classList.add('visible');
+    centerEl.classList.add('receded');
+    points.forEach((p, i) => {
+      if (i === idx) p.classList.add('active');
+      else p.classList.add('dimmed');
+    });
+    seenSet.add(idx);
+    progressSeen.textContent = seenSet.size;
+  }
+
+  function hideReason() {
+    reasonPanel.classList.remove('visible');
+    centerEl.classList.remove('receded');
+    points.forEach((p, i) => {
+      p.classList.remove('active');
+      p.classList.remove('dimmed');
+      if (seenSet.has(i)) p.classList.add('seen');
+    });
+    // Trigger the final message the first time all 12 are seen.
+    if (seenSet.size === REASONS.length && !finalPanel.dataset.shown) {
+      finalPanel.dataset.shown = '1';
+      setTimeout(() => finalPanel.classList.add('visible'), 900);
+    }
+  }
+
+  reasonClose.addEventListener('click', hideReason);
+  finalClose.addEventListener('click', () => finalPanel.classList.remove('visible'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (finalPanel.classList.contains('visible')) finalPanel.classList.remove('visible');
+      else hideReason();
+    }
+  });
+
+  // ==================== STARFIELD ====================
+  const canvas = document.getElementById('starfield');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+  let W = 0, H = 0;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = canvas.width  = window.innerWidth  * DPR;
+    H = canvas.height = window.innerHeight * DPR;
+    canvas.style.width  = window.innerWidth  + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    initStars();
+  }
+
+  function initStars() {
+    const density = 0.00016;
+    const count = Math.floor(window.innerWidth * window.innerHeight * density);
+    stars = [];
+    for (let i = 0; i < count; i++) {
+      const isBig = Math.random() < 0.04;
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: isBig ? (1.4 + Math.random() * 1.1) * DPR : (0.3 + Math.random() * 0.9) * DPR,
+        baseA: 0.25 + Math.random() * 0.6,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.0004 + Math.random() * 0.0012,
+        hue: Math.random() < 0.14 ? (Math.random() < 0.5 ? 'coral' : 'gold') : 'star',
+      });
+    }
+  }
+
+  const colorMap = {
+    star:  [253, 246, 227],
+    gold:  [244, 199, 123],
+    coral: [232, 132, 107],
+  };
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    for (const s of stars) {
+      const a = s.baseA * (0.7 + 0.3 * Math.sin(t * s.speed + s.phase));
+      const [r, g, b] = colorMap[s.hue];
+      ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (s.r > 1.5 * DPR) {
+        ctx.fillStyle = `rgba(${r},${g},${b},${a * 0.14})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize, { passive: true });
+  resize();
+  requestAnimationFrame(draw);
+
+  // ==================== PARALLAX ====================
+  const parallax = document.getElementById('parallax');
+  let targetX = 0, targetY = 0, currX = 0, currY = 0;
+  const maxOffset = 14;
+
+  window.addEventListener('mousemove', (e) => {
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    targetX = ((e.clientX - cx) / cx) * maxOffset;
+    targetY = ((e.clientY - cy) / cy) * maxOffset;
+  });
+
+  window.addEventListener('deviceorientation', (e) => {
+    if (e.gamma == null || e.beta == null) return;
+    targetX = Math.max(-maxOffset, Math.min(maxOffset, (e.gamma / 30) * maxOffset));
+    targetY = Math.max(-maxOffset, Math.min(maxOffset, ((e.beta - 45) / 30) * maxOffset));
+  }, true);
+
+  function animateParallax() {
+    currX += (targetX - currX) * 0.06;
+    currY += (targetY - currY) * 0.06;
+    parallax.style.transform = `translate3d(${currX}px, ${currY}px, 0)`;
+    requestAnimationFrame(animateParallax);
+  }
+  animateParallax();
+
+  // ==================== INTRO ====================
+  const intro = document.getElementById('intro');
+  const enterBtn = document.getElementById('enterBtn');
+  const cosmos = document.getElementById('cosmos');
+
+  enterBtn.addEventListener('click', () => {
+    intro.classList.add('hidden');
+    setTimeout(() => cosmos.classList.add('visible'), 300);
+  });
+
+  // Long-press context menu off (feels nicer on mobile)
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+</script>
+</body>
+</html>
